@@ -71,3 +71,47 @@ pub fn derive_key_pair(
 
     to_result(rc)
 }
+use ledger_device_sdk::mldsa::{MlDsaError, MLDSA44_SK_LEN};
+#[cfg(feature = "mldsa65")]
+use ledger_device_sdk::mldsa::MLDSA65_SK_LEN;
+
+fn map_mldsa_err(err: MlDsaError) -> AppError {
+    match err {
+        MlDsaError::InvalidParameter => AppError::CxErrorInvalidParameter,
+        MlDsaError::InvalidParameterValue => AppError::CxErrorInvalidParameterValue,
+        MlDsaError::InternalError => AppError::CxErrorInternalError,
+    }
+}
+
+// `out` holds the public key during keygen (discarded) and then the signature.
+// Only the secret key is on the stack; zeroized on drop.
+fn sign_with<const SK: usize>(
+    path: &Bip32Path,
+    param: MlDsaParam,
+    message: &[u8],
+    out: &mut [u8],
+) -> Result<usize, AppError> {
+    let mut sk = MlDsaSecretKey([0u8; SK]);
+    derive_key_pair(path, param, &mut out[..param.pk_len()], &mut sk.0)?;
+
+    // Pure ML-DSA over the Radix hash, empty context (domain separation is in the hash).
+    ledger_device_sdk::mldsa::sign(&mut out[..param.sig_len()], message, &[], &sk.0, param)
+        .map_err(map_mldsa_err)
+}
+
+/// Signs `message` with the ML-DSA key of `path`. The signature is written at the start of `out`
+/// (which must hold max(pk_len, sig_len)); returns its length.
+pub fn sign(
+    path: &Bip32Path,
+    param: MlDsaParam,
+    message: &[u8],
+    out: &mut [u8],
+) -> Result<usize, AppError> {
+    match param {
+        MlDsaParam::MlDsa44 => sign_with::<MLDSA44_SK_LEN>(path, param, message, out),
+        #[cfg(feature = "mldsa65")]
+        MlDsaParam::MlDsa65 => sign_with::<MLDSA65_SK_LEN>(path, param, message, out),
+        #[cfg(not(feature = "mldsa65"))]
+        MlDsaParam::MlDsa65 => Err(AppError::NotImplemented),
+    }
+}

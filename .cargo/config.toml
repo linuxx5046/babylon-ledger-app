@@ -5,3 +5,8 @@ build-std-features = ["compiler-builtins-mem"]
 # Usefult for debugging image size issues. Uncomment line below when necessary.
 [build]
 # rustflags = ["-Clink-args=-Map=./target/nanos/debug/babylon-ledger-app.map"]
+# Stax/Flex with ML-DSA: give stack to the ML-DSA signing routines (same approach the SDK
+# applies on Nano X). Measured ML-DSA-44 signing on Stax: 23 284 B of 23 716 B stack with the
+# default 8 KB heap (432 B free). Other devices keep the SDK default.
+[env]
+HEAP_SIZE = "stax: 4096, flex: 4096"

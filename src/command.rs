@@ -20,10 +20,16 @@ pub enum Command {
     SignPreAuthHashSecp256k1,
     SignPreAuthRawEd25519,
     SignPreAuthRawSecp256k1,
+    #[cfg(not(ledger_device = "nanox"))]
     GetMlDsaChunk,
+    #[cfg(not(ledger_device = "nanox"))]
     GetPubKeyMlDsa44,
-    #[cfg(feature = "mldsa65")]
+    #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
     GetPubKeyMlDsa65,
+    #[cfg(not(ledger_device = "nanox"))]
+    SignTxMlDsa44,
+    #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
+    SignTxMlDsa65,
     #[cfg(feature = "stack_probe")]
     StackPaint,
     #[cfg(feature = "stack_probe")]
@@ -51,10 +57,16 @@ impl TryFrom<ApduHeader> for Command {
             0xA2 => Ok(Command::SignPreAuthHashSecp256k1),
             0xA3 => Ok(Command::SignPreAuthRawEd25519),
             0xA4 => Ok(Command::SignPreAuthRawSecp256k1),
+            #[cfg(not(ledger_device = "nanox"))]
             0xB0 => Ok(Command::GetMlDsaChunk),
+            #[cfg(not(ledger_device = "nanox"))]
             0xB1 => Ok(Command::GetPubKeyMlDsa44),
-            #[cfg(feature = "mldsa65")]
+            #[cfg(not(ledger_device = "nanox"))]
+            0xB2 => Ok(Command::SignTxMlDsa44),
+            #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
             0xB5 => Ok(Command::GetPubKeyMlDsa65),
+            #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
+            0xB6 => Ok(Command::SignTxMlDsa65),
             #[cfg(feature = "stack_probe")]
             0xF0 => Ok(Command::StackPaint),
             #[cfg(feature = "stack_probe")]

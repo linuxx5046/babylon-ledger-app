@@ -52,6 +52,7 @@ pub enum AppError {
     BadSubintentSignSequence = 0x6e70,
     BadSubintentSignRequest = 0x6e71,
     BadSubintentSignState = 0x6e72,
+    #[cfg(not(ledger_device = "nanox"))]
     BadMlDsaNoData = 0x6e80, // GetChunk without a pending ML-DSA output
 
     NotImplemented = 0x6eff,

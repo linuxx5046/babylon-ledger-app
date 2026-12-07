@@ -7,5 +7,7 @@ pub fn process_sign_outcome(outcome: SignOutcome) -> Result<(), AppError> {
         SignOutcome::SendNextPacket
         | SignOutcome::SignatureEd25519
         | SignOutcome::SignatureSecp256k1 => Ok(()),
+        #[cfg(not(ledger_device = "nanox"))]
+        SignOutcome::SignatureMlDsa => Ok(()),
     }
 }

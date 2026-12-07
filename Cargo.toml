@@ -10,9 +10,14 @@ stack_probe = []
 mldsa65 = []
 
 [dependencies]
-ledger_device_sdk = { version = "1.47.1", features = ["nano_nbgl", "sys", "mldsa"] }
-
+ledger_device_sdk = { version = "1.47.1", features = ["nano_nbgl", "sys"] }
 sbor = { path = "./sbor", default-features = false }
+
+# ML-DSA only on devices with enough stack to sign. Nano X (thumbv6m) is excluded:
+# measured ML-DSA-44 signing needs ~23.3-23.8 KB of stack, the Nano X app has 22.6 KB.
+[target.'thumbv8m.main-none-eabi'.dependencies]
+ledger_device_sdk = { version = "1.47.1", features = ["mldsa"] }
+
 
 [dev-dependencies]
 blake2 = { version = "0.10.6", default-features = false }

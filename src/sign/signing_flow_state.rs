@@ -1,3 +1,7 @@
+#[cfg(not(ledger_device = "nanox"))]
+use crate::crypto::mldsa;
+#[cfg(not(ledger_device = "nanox"))]
+use crate::handler::mldsa_out;
 use crate::io::Comm;
 use sbor::bech32::network::NetworkId;
 
@@ -45,6 +49,15 @@ impl SigningFlowState {
     }
 
     pub fn init_sign(&mut self, comm: &mut Comm, sign_mode: SignMode) -> Result<(), AppError> {
+        // ML-DSA modes only accept their own key kind (and only they accept it).
+        #[cfg(not(ledger_device = "nanox"))]
+        if let Some(param) = sign_mode.mldsa_param() {
+            let path = Bip32Path::read_cap26_mldsa(comm, param)?;
+            self.start(sign_mode, path);
+            self.update_counters(0); // First packet contains no data
+            return Ok(());
+        }
+
         let path = match sign_mode.curve() {
             Curve::Ed25519 => Bip32Path::read_cap26(comm),
             Curve::Secp256k1 => Bip32Path::read_olympia(comm),
@@ -54,7 +67,6 @@ impl SigningFlowState {
         self.update_counters(0); // First packet contains no data
         Ok(())
     }
-
     #[inline(always)]
     pub fn network_id(&mut self) -> Result<NetworkId, AppError> {
         self.path.network_id()
@@ -124,6 +136,15 @@ impl SigningFlowState {
         sign_mode: SignMode,
         message: &[u8],
     ) -> Result<SignOutcome, AppError> {
+        #[cfg(not(ledger_device = "nanox"))]
+        if let Some(param) = sign_mode.mldsa_param() {
+            let sig_len = mldsa::sign(&self.path, param, message, mldsa_out::buffer())?;
+            // Reply: signature length (u16 BE) + signed hash. Signature via GetChunk.
+            mldsa_out::commit(comm, sig_len);
+            comm.append(message);
+            return Ok(SignOutcome::SignatureMlDsa);
+        }
+
         match sign_mode.curve() {
             Curve::Ed25519 => {
                 KeyPair25519::derive(&self.path).and_then(|keypair| keypair.sign(comm, message))

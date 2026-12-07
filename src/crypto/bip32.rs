@@ -1,4 +1,5 @@
 use core::intrinsics::write_bytes;
+#[cfg(not(ledger_device = "nanox"))]
 use ledger_device_sdk::mldsa::MlDsaParam;
 use crate::io::Comm;
 use sbor::bech32::network::NetworkId;
@@ -36,6 +37,7 @@ const BIP32_PATH_MIN_ENCODED_LEN: usize = 5;
 // These paths are ONLY accepted by `read_cap26_mldsa`: the ed25519/secp256k1 commands
 // must never derive on them, because the SLIP-10 private key of these paths is the
 // ML-DSA keygen seed (ξ). Exposing its ed25519 public key would expose ξ to a quantum attacker.
+#[cfg(not(ledger_device = "nanox"))]
 const BIP32_KEY_KIND_ML_DSA_44_TX_SIGNING: u32 = 1552u32 | BIP32_HARDENED; // 4
 const BIP32_KEY_KIND_ML_DSA_65_TX_SIGNING: u32 = 1555u32 | BIP32_HARDENED; // 4
 
@@ -243,6 +245,7 @@ impl Bip32Path {
         Bip32Path::read(comm).and_then(|path| path.validate_for_cap26())
     }
     // Read a CAP-26 path for ML-DSA: only the key kind of `param` is accepted.
+    #[cfg(not(ledger_device = "nanox"))]
     pub fn read_cap26_mldsa(comm: &mut Comm, param: MlDsaParam) -> Result<Self, AppError> {
         let key_kind = match param {
             MlDsaParam::MlDsa44 => BIP32_KEY_KIND_ML_DSA_44_TX_SIGNING,
