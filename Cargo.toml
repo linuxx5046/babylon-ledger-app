@@ -10,7 +10,7 @@ stack_probe = []
 
 
 [dependencies]
-ledger_device_sdk = { version = "1.47.1", features = ["nano_nbgl", "sys"] }
+ledger_device_sdk = { version = "1.47.1", features = ["nano_nbgl", "sys", "mldsa"] }
 
 sbor = { path = "./sbor", default-features = false }
 

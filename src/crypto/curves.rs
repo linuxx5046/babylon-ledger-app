@@ -149,8 +149,9 @@ impl Curve {
 
         to_result(rc).map(|_| priv_key)
     }
-
-    fn derive(&self, path: &Bip32Path) -> Result<cx_ecfp_private_key_t, AppError> {
+    /// Raw SLIP-10 / BIP32 private key (32 bytes) for `path`. Zeroized on drop.
+    /// Also used as the ML-DSA keygen seed (ξ) on ML-DSA key kind paths.
+    pub(crate) fn derive_raw(&self, path: &Bip32Path) -> Seed {
         let mut seed = Seed([0; INTERNAL_SEED_SIZE]);
 
         let mode = match self {
@@ -171,6 +172,11 @@ impl Curve {
             );
         }
 
+        seed
+    }
+
+    fn derive(&self, path: &Bip32Path) -> Result<cx_ecfp_private_key_t, AppError> {
+        let seed = self.derive_raw(path);
         self.init_private_key(&seed)
     }
-}
+}    
