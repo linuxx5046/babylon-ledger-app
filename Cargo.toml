@@ -7,7 +7,7 @@ description = "Radix Babylon"
 
 [features]
 stack_probe = []
-
+mldsa65 = []
 
 [dependencies]
 ledger_device_sdk = { version = "1.47.1", features = ["nano_nbgl", "sys", "mldsa"] }

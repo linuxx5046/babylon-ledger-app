@@ -20,6 +20,10 @@ pub enum Command {
     SignPreAuthHashSecp256k1,
     SignPreAuthRawEd25519,
     SignPreAuthRawSecp256k1,
+    GetMlDsaChunk,
+    GetPubKeyMlDsa44,
+    #[cfg(feature = "mldsa65")]
+    GetPubKeyMlDsa65,
     #[cfg(feature = "stack_probe")]
     StackPaint,
     #[cfg(feature = "stack_probe")]
@@ -47,6 +51,10 @@ impl TryFrom<ApduHeader> for Command {
             0xA2 => Ok(Command::SignPreAuthHashSecp256k1),
             0xA3 => Ok(Command::SignPreAuthRawEd25519),
             0xA4 => Ok(Command::SignPreAuthRawSecp256k1),
+            0xB0 => Ok(Command::GetMlDsaChunk),
+            0xB1 => Ok(Command::GetPubKeyMlDsa44),
+            #[cfg(feature = "mldsa65")]
+            0xB5 => Ok(Command::GetPubKeyMlDsa65),
             #[cfg(feature = "stack_probe")]
             0xF0 => Ok(Command::StackPaint),
             #[cfg(feature = "stack_probe")]

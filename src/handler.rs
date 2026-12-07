@@ -17,5 +17,7 @@ mod sign_tx_ed25519;
 mod sign_tx_secp256k1;
 mod verify_address_ed25519;
 mod verify_address_secp256k1;
+mod get_public_key_mldsa;
+mod mldsa_out;
 #[cfg(feature = "stack_probe")]
 pub mod stack_probe;
