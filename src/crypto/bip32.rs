@@ -39,6 +39,7 @@ const BIP32_PATH_MIN_ENCODED_LEN: usize = 5;
 // ML-DSA keygen seed (ξ). Exposing its ed25519 public key would expose ξ to a quantum attacker.
 #[cfg(not(ledger_device = "nanox"))]
 const BIP32_KEY_KIND_ML_DSA_44_TX_SIGNING: u32 = 1552u32 | BIP32_HARDENED; // 4
+#[cfg(not(ledger_device = "nanox"))]
 const BIP32_KEY_KIND_ML_DSA_65_TX_SIGNING: u32 = 1555u32 | BIP32_HARDENED; // 4
 
 
