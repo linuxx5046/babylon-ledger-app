@@ -98,3 +98,23 @@ def check_back_home(navigator, test_name):
                        screen_change_after_last_instruction=False)
     navigator.navigate_and_compare(ROOT_SCREENSHOT_PATH, f"{test_name}_after", [],
                                    screen_change_before_first_instruction=False)
+
+def reject_review(backend, navigator, test_name):
+    """Revisión de firma: rechazar al final (Nano) o desde la revisión (táctil).
+
+    Nano: avanza hasta "Reject transaction" y pulsa los dos botones.
+    Táctil: "Reject" y, en "Reject transaction?", "Yes, reject".
+    Como reject_blind_signing_choice: no espera al cambio de pantalla tras el último paso,
+    porque la app responde 0x6E50 en ese momento. La vuelta a la home se comprueba
+    fuera del APDU con check_back_home().
+    Textos leídos en Speculos (/events) el 2026-12-07.
+    """
+    if is_nano(backend):
+        navigator.navigate_until_text_and_compare(
+            NavInsID.RIGHT_CLICK, [NavInsID.BOTH_CLICK], "Reject transaction",
+            ROOT_SCREENSHOT_PATH, test_name, screen_change_after_last_instruction=False)
+    else:
+        navigator.navigate_and_compare(
+            ROOT_SCREENSHOT_PATH, test_name,
+            [NavInsID.USE_CASE_REVIEW_REJECT, NavInsID.USE_CASE_CHOICE_CONFIRM],
+            screen_change_after_last_instruction=False)    

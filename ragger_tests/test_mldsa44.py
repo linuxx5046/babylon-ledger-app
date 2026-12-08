@@ -28,7 +28,8 @@ from ragger.bip import pack_derivation_path
 from ragger.conftest import configuration
 from ragger.error import ExceptionRAPDU
 
-from navigation import review_and_approve, reject_blind_signing_choice, check_back_home
+from navigation import review_and_approve, reject_blind_signing_choice, reject_review, check_back_home
+
 
 CLA = 0xAA
 CLA_CONTINUATION = 0xAB
@@ -44,6 +45,7 @@ SW_BAD_INS = 0x6E01
 SW_BAD_P1P2 = 0x6E02
 SW_BAD_BIP32_PATH_KEY_TYPE = 0x6E16
 SW_BAD_TX_SIGN_HASH_SIGN_STATE = 0x6E38
+SW_TX_SIGN_USER_REJECTED = 0x6E50
 SW_MLDSA_NO_DATA = 0x6E80
 
 MLDSA44_PK_LEN = 1312
@@ -244,7 +246,26 @@ def test_mldsa44_sign_tx_call_function_blind_signing_disabled(backend, navigator
     # Nothing to read after a rejected signing.
     expect_status(SW_MLDSA_NO_DATA, backend.exchange, cla=CLA, ins=INS_GET_CHUNK, p1=0)
 
-
+def test_mldsa44_sign_tx_rejected_by_user(backend, navigator, test_name):
+    """The user rejects the review: 0x6E50, back to home, and no signature left to read."""
+    skip_on_nanox(backend)
+    backend.exchange(cla=CLA, ins=INS_SIGN_TX_MLDSA44, data=pack_derivation_path(MLDSA44_PATH))
+    txn = DATA_PATH.joinpath("simple_transfer.txn").read_bytes()
+    num_chunks = len(txn) // 255 + 1
+    for i in range(num_chunks - 1):
+        backend.exchange(cla=CLA_CONTINUATION, ins=INS_SIGN_TX_MLDSA44,
+                         data=txn[i * 255:(i + 1) * 255])
+    last = txn[(num_chunks - 1) * 255:]
+    try:
+        with backend.exchange_async(cla=CLA_LAST, ins=INS_SIGN_TX_MLDSA44, data=last):
+            reject_review(backend, navigator, test_name)
+    except ExceptionRAPDU as e:
+        assert e.status == SW_TX_SIGN_USER_REJECTED, \
+            f"expected 0x{SW_TX_SIGN_USER_REJECTED:04X}, got 0x{e.status:04X}"
+    else:
+        raise AssertionError("expected 0x6E50 and the app signed")
+    check_back_home(navigator, test_name)
+    expect_status(SW_MLDSA_NO_DATA, backend.exchange, cla=CLA, ins=INS_GET_CHUNK, p1=0)
 # ---------------------------------------------------------------- key separation (security rule)
 
 def test_mldsa44_get_public_key_rejects_ed25519_key_kind(backend):
