@@ -72,11 +72,6 @@ impl Comm {
         inner.append(&work_buffer[..len]);
     }
 
-    pub fn append_work_buffer_from_to(&mut self, start_idx: usize, end_idx: usize) {
-        let Self { inner, work_buffer } = self;
-        inner.append(&work_buffer[start_idx..end_idx]);
-    }
-
     fn sdk(&mut self) -> &mut ledger_device_sdk::io::Comm {
         &mut *self.inner
     }

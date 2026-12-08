@@ -31,7 +31,17 @@ All notable changes to this project are documented in this file.
 - ML-DSA-65: code behind the `mldsa65` Cargo feature, not built in releases and not tested.
 
 ### Fixed
-- `cargo ledger clippy nanox -- -- -Dwarnings` failed with `dead_code` on the ML-DSA-65 key kind.
+- Secp256k1 signatures: about 1 signature in 170 was invalid. The conversion of the SDK DER signature to
+  r||s assumed r and s were 32 bytes (or 33 for r); with random k they can be shorter (leading zero bytes
+  are not encoded in DER), and the app then returned a wrong r or s (for a short s, also 1-2 bytes read
+  past the DER in the work buffer). The DER signature is now fully parsed and r and s are left-padded to
+  32 bytes. Affects every Secp256k1 signing command (`0x51`, `0x71`, `0xA2`, `0xA4`); present since the
+  first versions of the app. The response format is unchanged.
+  `ragger_tests/tools/der_parse_check.py` applies the old and the new conversion to random signatures off
+  the device and counts the invalid ones (`--fixed` for the new one). `ragger_tests/stress_secp256k1.py`
+  signs many times on Speculos and verifies every signature (run explicitly, not part of the normal run).
+- `cargo ledger clippy <device> -- -- -Dwarnings` failed on Nano X (`dead_code` on the ML-DSA-65 key kind)
+  and on the other devices (`deref_addrof` in the ML-DSA output buffer).
 - `doc/api.md`: `GetAppSettings` is INS `0x22` (was `0x20`); intermediate chunks use class `0xAB` (was `0xAD`);
   `GetDeviceId` returns 32 bytes; device model codes `03`-`05`; `SignTxSecp256k1` data INS is `0x51`;
   Secp256k1 responses: 65-byte signature (parity, r, s), digest at bytes 98-129; derivation path element offsets;
