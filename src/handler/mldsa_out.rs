@@ -33,7 +33,8 @@ static mut OUT: MlDsaOut = MlDsaOut {
 };
 
 fn out() -> &'static mut MlDsaOut {
-    unsafe { &mut *(&raw mut OUT) }
+    let out = &raw mut OUT;
+    unsafe { &mut *out }
 }
 
 /// Invalidates any pending output.
