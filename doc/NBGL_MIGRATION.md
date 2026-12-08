@@ -86,6 +86,7 @@ Stax, Flex or Apex P device is not recognized by the wallet.
 - The home screen is redrawn only when a review is finished (signed, rejected, or aborted with an
   error). Redrawing it in the middle of a streaming review breaks the review on touch devices.
 - Heap: the UI was tested on Nano X with `HEAP_SIZE=2048` (the limit imposed by the SDK when ML-DSA
-  is enabled) without issues.
+  is enabled) without issues. In the end ML-DSA is not built for Nano X (see [ML_DSA_44.md](ML_DSA_44.md)),
+  so Nano X keeps its default 8 KB heap.
 - App icons: `icons/source/` contains the source logo; icons are generated with
   `LedgerHQ/embedded-application-tools` (`icons/resize_icon.sh`).

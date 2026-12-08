@@ -7,6 +7,9 @@ Nano S is no longer supported (last version with Nano S support: 0.7.x).
 
 The user interface is built with NBGL on every device (`nano_nbgl` on Nano S Plus and Nano X).
 
+ML-DSA-44 (post-quantum) signatures are supported on Nano S Plus, Stax, Flex and Apex P (not on Nano X).
+See [doc/ML_DSA_44.md](doc/ML_DSA_44.md). The APDU commands are described in [doc/api.md](doc/api.md).
+
 ## Branching Policy
 This repository follows quite traditional branching policy:
 - `main` contains the current released version

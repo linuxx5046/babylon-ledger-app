@@ -2,6 +2,41 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.9.0]
+
+### Added
+- ML-DSA-44 (FIPS 204, post-quantum) on Nano S Plus, Stax, Flex and Apex P. See
+  [doc/ML_DSA_44.md](doc/ML_DSA_44.md).
+  - `GetPubKeyMlDsa44` (INS `0xB1`): answers the public key length; the key (1312 bytes) is read with
+    `GetMlDsaChunk`.
+  - `SignTxMlDsa44` (INS `0xB2`): same review as `SignTxEd25519`; the last packet answers the signature length and
+    the transaction hash; the signature (2420 bytes) is read with `GetMlDsaChunk`.
+  - `GetMlDsaChunk` (INS `0xB0`): reads the pending ML-DSA output in chunks of 250 bytes (P1 = chunk index). Any
+    other command clears the output.
+  - New status word `0x6E80`: `GetMlDsaChunk` without a pending output.
+  - Keys use the provisional CAP-26 key kind `1552'` (not yet in CAP-26). The key pair is derived
+    deterministically from the SLIP-10 Ed25519 private key of the path (FIPS 204 `ML-DSA.KeyGen_internal`).
+  - Signatures are pure ML-DSA over the 32-byte transaction hash with an empty context.
+  - ML-DSA paths are only accepted by the ML-DSA commands, and the ML-DSA commands only accept their own key kind
+    (`0x6E16`).
+- Ragger tests for ML-DSA-44 (`test_mldsa44.py`, `test_mldsa44_verbose.py`), signatures verified with
+  `dilithium-py`.
+
+### Changed
+- Heap reduced from 8 KB to 4 KB on Stax and Flex, to leave enough stack for ML-DSA-44 signing.
+
+### Not included
+- Nano X: ML-DSA is not built (signing needs 23 284 bytes of stack, which Nano X does not have). The ML-DSA
+  commands answer `0x6E01` and the Nano X build is unchanged.
+- ML-DSA-65: code behind the `mldsa65` Cargo feature, not built in releases and not tested.
+
+### Fixed
+- `cargo ledger clippy nanox -- -- -Dwarnings` failed with `dead_code` on the ML-DSA-65 key kind.
+- `doc/api.md`: `GetAppSettings` is INS `0x22` (was `0x20`); intermediate chunks use class `0xAB` (was `0xAD`);
+  `GetDeviceId` returns 32 bytes; device model codes `03`-`05`; `SignTxSecp256k1` data INS is `0x51`;
+  Secp256k1 responses: 65-byte signature (parity, r, s), digest at bytes 98-129; derivation path element offsets;
+  address rejection (`0x6E04`).
+
 ## [0.8.0]
 
 ### Added
