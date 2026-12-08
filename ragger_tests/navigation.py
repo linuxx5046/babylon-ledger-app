@@ -15,6 +15,12 @@ BLIND_SIGNING_ROW = {
     DeviceType.FLEX: (119, 318),
     DeviceType.APEX_P: (74, 214),
 }
+# Centro del título "Verbose mode" en la página de ajustes (leído en /events el 2026-12-08).
+VERBOSE_MODE_ROW = {
+    DeviceType.STAX: (109, 135),
+    DeviceType.FLEX: (131, 142),
+    DeviceType.APEX_P: (84, 94),
+}
 
 
 def is_nano(backend) -> bool:
@@ -30,6 +36,18 @@ def enable_blind_signing(backend, navigator):
     else:
         navigator.navigate([NavInsID.USE_CASE_HOME_SETTINGS,
                             NavIns(NavInsID.TOUCH, BLIND_SIGNING_ROW[backend.device.type]),
+                            NavInsID.USE_CASE_SETTINGS_SINGLE_PAGE_EXIT],
+                           screen_change_before_first_instruction=False)
+
+def enable_verbose_mode(backend, navigator):
+    """Desde la home: activa Verbose mode y sale de los ajustes."""
+    if is_nano(backend):
+        for text in ("App settings", "Verbose mode", "Back"):
+            navigator.navigate_until_text(NavInsID.RIGHT_CLICK, [NavInsID.BOTH_CLICK], text,
+                                          screen_change_before_first_instruction=False)
+    else:
+        navigator.navigate([NavInsID.USE_CASE_HOME_SETTINGS,
+                            NavIns(NavInsID.TOUCH, VERBOSE_MODE_ROW[backend.device.type]),
                             NavInsID.USE_CASE_SETTINGS_SINGLE_PAGE_EXIT],
                            screen_change_before_first_instruction=False)
 
