@@ -231,6 +231,14 @@ impl Bip32Path {
             return Err(AppError::BadBip32PathDataLen);
         }
 
+        if path_len as usize > MAX_BIP32_PATH_LEN {
+            return Err(AppError::BadBip32PathLen);
+        }
+
+        if path_len as usize > MAX_BIP32_PATH_LEN {
+            return Err(AppError::BadBip32PathLen);
+        }
+
         let mut path = Bip32Path::new(path_len);
         let mut idx = 1usize;
 

@@ -31,6 +31,10 @@ All notable changes to this project are documented in this file.
 - ML-DSA-65: code behind the `mldsa65` Cargo feature, not built in releases and not tested.
 
 ### Fixed
+- Derivation paths with more than 8 elements made the app panic and exit (`Bip32Path::read` copied the elements
+  into an 8-element array without checking the count sent by the host). The app now answers `0x6E10`
+  (BadBip32PathLen) and keeps running. Present since the first versions of the app; not exploitable beyond closing
+  the app. Test: `ragger_tests/test_bip32_path_len.py`.
 - Secp256k1 signatures: about 1 signature in 170 was invalid. The conversion of the SDK DER signature to
   r||s assumed r and s were 32 bytes (or 33 for r); with random k they can be shorter (leading zero bytes
   are not encoded in DER), and the app then returned a wrong r or s (for a short s, also 1-2 bytes read
