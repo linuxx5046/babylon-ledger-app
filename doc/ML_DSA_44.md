@@ -100,6 +100,22 @@ ML-DSA.Verify(public key, message = transaction hash (32 bytes), signature, ctx 
 
 The signature (2420 bytes) is read with `GetMlDsaChunk` after the last packet of `SignTxMlDsa44`.
 
+## Randomness: deterministic keys, randomized signatures
+
+Key generation and signing use randomness differently, on purpose:
+
+- **Key generation is deterministic by design.** The key pair is `ML-DSA.KeyGen_internal(ξ)`, where ξ is the
+  32-byte SLIP-10 Ed25519 private key of the derivation path. The same seed phrase and path must always give the
+  same key, otherwise accounts could not be recovered from the seed phrase. The secrecy of the key comes from the
+  seed phrase (a 24-word BIP39 seed phrase carries 256 bits of entropy), exactly as for the Ed25519 and Secp256k1
+  keys of the app. ξ never leaves the device and is erased after use.
+- **Signing is randomized ("hedged" ML-DSA, FIPS 204).** Every signature uses 32 fresh bytes from the device's
+  hardware random number generator. The app calls `ledger_device_sdk::mldsa::sign`, which calls the C SDK
+  `MLDSA_sign`; that function fills its `rnd` input with `cx_rng_no_throw(rnd, MLDSA_RNDBYTES)` before signing
+  (`lib_cxng/src/cx_mldsa.c` in the Ledger C SDK, checked at commit `fea5cb38`, the one in the development image).
+  As a consequence, signing the same transaction twice gives two different signatures, both valid. Tests and
+  integrators must verify signatures, not compare them byte for byte.
+
 ## ML-DSA-65
 
 The code for ML-DSA-65 (commands `0xB5`/`0xB6`, key kind `1555'`) is behind the `mldsa65` Cargo feature. It is
