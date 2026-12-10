@@ -10,6 +10,12 @@ pub fn dispatcher<T: Copy>(
     ins: Command,
     state: &mut TxState<T>,
 ) -> Result<(), AppError> {
+    // Any command other than GetChunk invalidates a pending ML-DSA output.
+    #[cfg(not(ledger_device = "nanox"))]
+    if !matches!(ins, Command::GetMlDsaChunk) {
+        mldsa_out::clear();
+    }
+    
     let class = core::intrinsics::black_box(CommandClass::from_comm(comm))?;
 
     match ins {
@@ -31,5 +37,19 @@ pub fn dispatcher<T: Copy>(
         }
         Command::SignPreAuthRawEd25519 => sign_preauth_raw_ed25519::handle(comm, class, state),
         Command::SignPreAuthRawSecp256k1 => sign_preauth_raw_secp256k1::handle(comm, class, state),
+        #[cfg(not(ledger_device = "nanox"))]
+        Command::GetMlDsaChunk => mldsa_out::handle_get_chunk(comm),
+        #[cfg(not(ledger_device = "nanox"))]
+        Command::GetPubKeyMlDsa44 => get_public_key_mldsa::handle_44(comm),
+        #[cfg(not(ledger_device = "nanox"))]
+        Command::SignTxMlDsa44 => sign_tx_mldsa::handle_44(comm, class, state),
+        #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
+        Command::GetPubKeyMlDsa65 => get_public_key_mldsa::handle_65(comm),
+        #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
+        Command::SignTxMlDsa65 => sign_tx_mldsa::handle_65(comm, class, state),   
+        #[cfg(feature = "stack_probe")]
+        Command::StackPaint => stack_probe::handle_paint(comm),
+        #[cfg(feature = "stack_probe")]
+        Command::StackMeasure => stack_probe::handle_measure(comm),
     }
 }

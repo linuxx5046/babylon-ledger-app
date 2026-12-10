@@ -1,3 +1,5 @@
+#[cfg(not(ledger_device = "nanox"))]
+pub mod mldsa;
 pub mod address_verifier;
 pub mod bip32;
 pub mod curves;

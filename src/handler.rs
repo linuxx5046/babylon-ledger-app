@@ -17,3 +17,13 @@ mod sign_tx_ed25519;
 mod sign_tx_secp256k1;
 mod verify_address_ed25519;
 mod verify_address_secp256k1;
+#[cfg(not(ledger_device = "nanox"))]
+mod get_public_key_mldsa;
+#[cfg(not(ledger_device = "nanox"))]
+pub(crate) mod mldsa_out;
+#[cfg(not(ledger_device = "nanox"))]
+mod sign_tx_mldsa;
+
+
+#[cfg(feature = "stack_probe")]
+pub mod stack_probe;

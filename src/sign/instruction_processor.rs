@@ -14,9 +14,8 @@ use sbor::sbor_decoder::{SborEvent, SborEventHandler};
 
 use crate::app_error::AppError;
 use crate::command_class::CommandClass;
-use crate::crypto::curves::Curve;
 use crate::crypto::hash::Blake2bHasher;
-use crate::sign::sign_mode::SignMode;
+use crate::sign::sign_mode::{NetworkSource, SignMode};
 use crate::sign::sign_outcome::SignOutcome;
 use crate::sign::signing_flow_state::SigningFlowState;
 
@@ -74,12 +73,12 @@ impl<T: Copy> InstructionProcessor<T> {
     }
 
     pub fn set_network(&mut self) -> Result<(), AppError> {
-        match self.state.sign_mode().curve() {
-            Curve::Ed25519 => {
+        match self.state.sign_mode().network_source() {
+            NetworkSource::Cap26Path => {
                 let network_id = self.state.network_id()?;
                 self.printer.set_network(network_id);
             }
-            Curve::Secp256k1 => {
+            NetworkSource::OlympiaMainnet => {
                 self.printer.set_network(NetworkId::OlympiaMainNet);
             }
         };

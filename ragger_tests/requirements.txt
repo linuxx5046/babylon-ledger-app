@@ -3,3 +3,4 @@ ragger[speculos,ledgerwallet]>=1.11.4
 ecdsa>=0.16.1,<0.17.0
 safe-pysha3>=1.0.0,<2.0.0
 cryptography >= 39.0.2
+dilithium-py==1.5.1

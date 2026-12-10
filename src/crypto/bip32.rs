@@ -1,5 +1,6 @@
 use core::intrinsics::write_bytes;
-
+#[cfg(not(ledger_device = "nanox"))]
+use ledger_device_sdk::mldsa::MlDsaParam;
 use crate::io::Comm;
 use sbor::bech32::network::NetworkId;
 use sbor::utilities::conversion::read_u32_be;
@@ -24,12 +25,23 @@ const BIP32_COIN_TYPE: u32 = 1022u32 | BIP32_HARDENED; // 1
 const BIP32_ENTITY_ACCOUNT: u32 = 525u32 | BIP32_HARDENED; // 3
 const BIP32_ENTITY_IDENTITY: u32 = 618u32 | BIP32_HARDENED; // 3
 
-const BIP32_KEY_KIND_TRANSACTION_SIGNING: u32 = 1460u32 | BIP32_HARDENED; // 5
-const BIP32_KEY_KIND_AUTHENTICATION_SIGNING: u32 = 1678u32 | BIP32_HARDENED; // 5
-const BIP32_KEY_KIND_MESSAGE_ENCRYPTION: u32 = 1391u32 | BIP32_HARDENED; // 5
+const BIP32_KEY_KIND_TRANSACTION_SIGNING: u32 = 1460u32 | BIP32_HARDENED; // 4
+const BIP32_KEY_KIND_AUTHENTICATION_SIGNING: u32 = 1678u32 | BIP32_HARDENED; // 4
+const BIP32_KEY_KIND_MESSAGE_ENCRYPTION: u32 = 1391u32 | BIP32_HARDENED; // 4
 
 pub const MAX_BIP32_PATH_LEN: usize = 8;
 const BIP32_PATH_MIN_ENCODED_LEN: usize = 5;
+
+// ML-DSA key kinds — PROVISIONAL, not (yet) in CAP-26.
+// Value = ASCII sum of the name, same convention as the CAP-26 values above.
+// These paths are ONLY accepted by `read_cap26_mldsa`: the ed25519/secp256k1 commands
+// must never derive on them, because the SLIP-10 private key of these paths is the
+// ML-DSA keygen seed (ξ). Exposing its ed25519 public key would expose ξ to a quantum attacker.
+#[cfg(not(ledger_device = "nanox"))]
+const BIP32_KEY_KIND_ML_DSA_44_TX_SIGNING: u32 = 1552u32 | BIP32_HARDENED; // 4
+#[cfg(not(ledger_device = "nanox"))]
+const BIP32_KEY_KIND_ML_DSA_65_TX_SIGNING: u32 = 1555u32 | BIP32_HARDENED; // 4
+
 
 /// BIP32 path container
 /// Babylon Ledger App supports two types of paths - one for the CAP-26 and one for the Olympia mainnet.
@@ -149,8 +161,15 @@ impl Bip32Path {
             path: self.path,
         })
     }
-
     fn validate_for_cap26(&self) -> Result<Bip32Path, AppError> {
+        self.validate_cap26_with_key_kinds(&[
+            BIP32_KEY_KIND_TRANSACTION_SIGNING,
+            BIP32_KEY_KIND_AUTHENTICATION_SIGNING,
+            BIP32_KEY_KIND_MESSAGE_ENCRYPTION,
+        ])
+    }
+
+    fn validate_cap26_with_key_kinds(&self, key_kinds: &[u32]) -> Result<Bip32Path, AppError> {
         if self.len != BIP32_REQUIRED_LEN {
             return Err(AppError::BadBip32PathLen);
         }
@@ -182,10 +201,7 @@ impl Bip32Path {
             return Err(AppError::BadBip32PathMustBeHardened);
         }
 
-        if self.path[BIP32_KEY_TYPE_INDEX] != BIP32_KEY_KIND_TRANSACTION_SIGNING
-            && self.path[BIP32_KEY_TYPE_INDEX] != BIP32_KEY_KIND_AUTHENTICATION_SIGNING
-            && self.path[BIP32_KEY_TYPE_INDEX] != BIP32_KEY_KIND_MESSAGE_ENCRYPTION
-        {
+        if !key_kinds.contains(&self.path[BIP32_KEY_TYPE_INDEX]) {
             return Err(AppError::BadBip32PathKeyType);
         }
 
@@ -194,6 +210,8 @@ impl Bip32Path {
             path: self.path,
         })
     }
+
+
 
     // Following data layout is assumed (bytes):
     // [0] - len (in number of BIP32 path elements)
@@ -213,20 +231,36 @@ impl Bip32Path {
             return Err(AppError::BadBip32PathDataLen);
         }
 
+        if path_len as usize > MAX_BIP32_PATH_LEN {
+            return Err(AppError::BadBip32PathLen);
+        }
+
+        if path_len as usize > MAX_BIP32_PATH_LEN {
+            return Err(AppError::BadBip32PathLen);
+        }
+
         let mut path = Bip32Path::new(path_len);
         let mut idx = 1usize;
 
-        for i in 0..path_len as usize {
-            path.path[i] = read_u32_be(&data[idx..]);
+        for element in path.path[..path_len as usize].iter_mut() {
+            *element = read_u32_be(&data[idx..]);
             idx += 4;
         }
-
         Ok(path)
     }
 
     // Read path and validate according to the CAP-26 document.
     pub fn read_cap26(comm: &mut Comm) -> Result<Self, AppError> {
         Bip32Path::read(comm).and_then(|path| path.validate_for_cap26())
+    }
+    // Read a CAP-26 path for ML-DSA: only the key kind of `param` is accepted.
+    #[cfg(not(ledger_device = "nanox"))]
+    pub fn read_cap26_mldsa(comm: &mut Comm, param: MlDsaParam) -> Result<Self, AppError> {
+        let key_kind = match param {
+            MlDsaParam::MlDsa44 => BIP32_KEY_KIND_ML_DSA_44_TX_SIGNING,
+            MlDsaParam::MlDsa65 => BIP32_KEY_KIND_ML_DSA_65_TX_SIGNING,
+        };
+        Bip32Path::read(comm).and_then(|path| path.validate_cap26_with_key_kinds(&[key_kind]))
     }
 
     // Read path and validate according to the Olympia mainnet rules.

@@ -21,7 +21,7 @@ const PUB_KEY_COMPRESSED_LEN: usize = 33;
 const PUB_KEY_X_COORDINATE_SIZE: usize = 32;
 const PUB_KEY_UNCOMPRESSED_LAST_BYTE: usize = 64;
 const DER_MAX_LEN: usize = 72;
-const MAX_DER_OFFSET: usize = DER_MAX_LEN - 32;
+const SIGNATURE_COMPONENT_LEN: usize = 32;
 pub const SECP256K1_PUBLIC_KEY_LEN: usize = PUB_KEY_COMPRESSED_LEN;
 
 pub struct KeyPairSecp256k1 {
@@ -54,6 +54,49 @@ fn validate_secp256k1_public_key(pub_key: &cx_ecfp_public_key_t) -> Result<(), A
     Ok(())
 }
 
+/// Converts a DER ECDSA signature `30 || L || 02 || Lr || r || 02 || Ls || s` into r and s,
+/// 32 bytes each (big endian).
+fn der_to_r_s(
+    der: &[u8],
+) -> Result<([u8; SIGNATURE_COMPONENT_LEN], [u8; SIGNATURE_COMPONENT_LEN]), AppError> {
+    if der.len() < 2 || der[0] != 0x30 || der[1] as usize != der.len() - 2 {
+        return Err(AppError::BadSDKResponse);
+    }
+
+    let (r, rest) = der_integer(&der[2..])?;
+    let (s, rest) = der_integer(rest)?;
+
+    if !rest.is_empty() {
+        return Err(AppError::BadSDKResponse);
+    }
+
+    Ok((r, s))
+}
+
+/// Reads one DER INTEGER (`02 || len || value`) and returns it left-padded to 32 bytes, plus the
+/// remaining bytes. DER integers are minimal: 33 bytes with a leading 0x00 when the high bit is set,
+/// and fewer than 32 bytes when the value starts with zero bytes. Both cases happen with random k.
+fn der_integer(data: &[u8]) -> Result<([u8; SIGNATURE_COMPONENT_LEN], &[u8]), AppError> {
+    if data.len() < 2 || data[0] != 0x02 {
+        return Err(AppError::BadSDKResponse);
+    }
+
+    let len = data[1] as usize;
+    let value = data.get(2..2 + len).ok_or(AppError::BadSDKResponse)?;
+
+    let first = value.iter().position(|&b| b != 0).unwrap_or(value.len());
+    let value = &value[first..];
+
+    if value.len() > SIGNATURE_COMPONENT_LEN {
+        return Err(AppError::BadSDKResponse);
+    }
+
+    let mut out = [0u8; SIGNATURE_COMPONENT_LEN];
+    out[SIGNATURE_COMPONENT_LEN - value.len()..].copy_from_slice(value);
+
+    Ok((out, &data[2 + len..]))
+}
+
 extern "C" {
     pub fn cx_ecdsa_sign_no_throw(
         pvkey: *const cx_ecfp_private_key_t,
@@ -76,11 +119,11 @@ impl KeyPairSecp256k1 {
     }
 
     pub fn sign(&self, comm: &mut Comm, message: &[u8]) -> Result<SignOutcome, AppError> {
-        unsafe {
-            let mut info: u32 = 0;
-            let mut len: SizeT = DER_MAX_LEN as SizeT;
+        let mut info: u32 = 0;
+        let mut len: SizeT = DER_MAX_LEN as SizeT;
 
-            let rc = cx_ecdsa_sign_no_throw(
+        let rc = unsafe {
+            cx_ecdsa_sign_no_throw(
                 &self.origin.private,
                 CX_RND_TRNG | CX_LAST,
                 CX_NONE,
@@ -89,37 +132,27 @@ impl KeyPairSecp256k1 {
                 comm.work_buffer.as_mut_ptr(),
                 &mut len as *mut SizeT,
                 &mut info as *mut SizeT,
-            );
+            )
+        };
 
-            to_result(rc)?;
+        to_result(rc)?;
 
-            // DER has format: `30 || L || 02 || Lr || r || 02 || Ls || s`
-
-            let index_r_len = 3usize;
-            let r_len = comm.work_buffer[index_r_len] as usize;
-            let mut r_start = index_r_len + 1;
-            let index_s_len = r_start + r_len + 1;
-            let s_start = index_s_len + 1;
-
-            if r_len == 33 {
-                // we skip first byte of R.
-                r_start += 1;
-            }
-
-            let parity = if (info & CX_ECCINFO_PARITY_ODD) != 0 {
-                0x01u8
-            } else {
-                0x00
-            };
-
-            if r_start > MAX_DER_OFFSET || s_start > MAX_DER_OFFSET {
-                return Err(AppError::BadSDKResponse);
-            }
-
-            comm.append(&[parity]);
-            comm.append_work_buffer_from_to(r_start, r_start + 32);
-            comm.append_work_buffer_from_to(s_start, s_start + 32);
+        let len = len as usize;
+        if len > DER_MAX_LEN {
+            return Err(AppError::BadSDKResponse);
         }
+
+        let (r, s) = der_to_r_s(&comm.work_buffer[..len])?;
+
+        let parity = if (info & CX_ECCINFO_PARITY_ODD) != 0 {
+            0x01u8
+        } else {
+            0x00
+        };
+
+        comm.append(&[parity]);
+        comm.append(&r);
+        comm.append(&s);
 
         self.public(comm);
         comm.append(message);
