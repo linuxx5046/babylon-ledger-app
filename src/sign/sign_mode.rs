@@ -1,6 +1,5 @@
 #[cfg(not(ledger_device = "nanox"))]
 use ledger_device_sdk::mldsa::MlDsaParam;
-use crate::crypto::curves::Curve;
 use crate::sign::decoding_mode::DecodingMode;
 use sbor::digest::hash_calculator::HashCalculatorMode;
 
@@ -44,17 +43,60 @@ pub enum ReviewType {
     PreAuthRaw,
 }
 
-impl SignMode {
-    /// ML-DSA parameter set for ML-DSA sign modes. `curve()` stays Ed25519 for them:
-    /// it is the derivation curve (ξ = SLIP-10 ed25519 key of the ML-DSA path) and
-    /// the network is read from the CAP-26 path as usual.
+/// Key scheme of a sign mode (see `SignMode::key_scheme`).
+#[derive(PartialEq, Copy, Clone)]
+pub enum KeyScheme {
+    Ed25519,
+    Secp256k1,
     #[cfg(not(ledger_device = "nanox"))]
-    pub fn mldsa_param(&self) -> Option<MlDsaParam> {
+    MlDsa(MlDsaParam),
+}
+
+/// Where the network shown during a review comes from (see `SignMode::network_source`).
+#[derive(PartialEq, Copy, Clone)]
+pub enum NetworkSource {
+    /// Network id element of the CAP-26 path.
+    Cap26Path,
+    /// Olympia paths carry no network: always Olympia mainnet.
+    OlympiaMainnet,
+}
+
+impl SignMode {
+    /// Which key the sign mode derives and signs with.
+    ///
+    /// ML-DSA is its own case, so every `match` that derives or signs has to handle it explicitly:
+    /// an ML-DSA path must never be used to derive an Ed25519 or Secp256k1 key (the SLIP-10 Ed25519
+    /// private key of an ML-DSA path is the ML-DSA keygen seed ξ).
+    pub fn key_scheme(&self) -> KeyScheme {
         match self {
-            SignMode::TxMlDsa44Verbose | SignMode::TxMlDsa44Summary => Some(MlDsaParam::MlDsa44),
-            #[cfg(feature = "mldsa65")]
-            SignMode::TxMlDsa65Verbose | SignMode::TxMlDsa65Summary => Some(MlDsaParam::MlDsa65),
-            _ => None,
+            SignMode::TxEd25519Verbose
+            | SignMode::TxEd25519Summary
+            | SignMode::AuthEd25519
+            | SignMode::PreAuthHashEd25519
+            | SignMode::PreAuthRawEd25519 => KeyScheme::Ed25519,
+            SignMode::TxSecp256k1Verbose
+            | SignMode::TxSecp256k1Summary
+            | SignMode::AuthSecp256k1
+            | SignMode::PreAuthHashSecp256k1
+            | SignMode::PreAuthRawSecp256k1 => KeyScheme::Secp256k1,
+            #[cfg(not(ledger_device = "nanox"))]
+            SignMode::TxMlDsa44Verbose | SignMode::TxMlDsa44Summary => {
+                KeyScheme::MlDsa(MlDsaParam::MlDsa44)
+            }
+            #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
+            SignMode::TxMlDsa65Verbose | SignMode::TxMlDsa65Summary => {
+                KeyScheme::MlDsa(MlDsaParam::MlDsa65)
+            }
+        }
+    }
+
+    /// Where the network shown to the user comes from. Says nothing about which key is used.
+    pub fn network_source(&self) -> NetworkSource {
+        match self.key_scheme() {
+            KeyScheme::Secp256k1 => NetworkSource::OlympiaMainnet,
+            KeyScheme::Ed25519 => NetworkSource::Cap26Path,
+            #[cfg(not(ledger_device = "nanox"))]
+            KeyScheme::MlDsa(_) => NetworkSource::Cap26Path,
         }
     }
 
@@ -66,25 +108,6 @@ impl SignMode {
                 | SignMode::PreAuthHashSecp256k1
                 | SignMode::PreAuthRawSecp256k1
         )
-    }
-
-    pub fn curve(&self) -> Curve {
-        match self {
-            SignMode::TxEd25519Verbose
-            | SignMode::TxEd25519Summary
-            | SignMode::AuthEd25519
-            | SignMode::PreAuthHashEd25519
-            | SignMode::PreAuthRawEd25519 => Curve::Ed25519,
-            SignMode::TxSecp256k1Verbose
-            | SignMode::TxSecp256k1Summary
-            | SignMode::AuthSecp256k1
-            | SignMode::PreAuthHashSecp256k1
-            | SignMode::PreAuthRawSecp256k1 => Curve::Secp256k1,
-            #[cfg(not(ledger_device = "nanox"))]
-            SignMode::TxMlDsa44Verbose | SignMode::TxMlDsa44Summary => Curve::Ed25519,
-            #[cfg(all(feature = "mldsa65", not(ledger_device = "nanox")))]
-            SignMode::TxMlDsa65Verbose | SignMode::TxMlDsa65Summary => Curve::Ed25519,
-        }
     }
 
     pub fn sign_type(&self) -> SignType {
